@@ -13,7 +13,7 @@ public static partial class DeskSceneBuilder
 {
     const string ScenePath = "Assets/Scenes/Desk.unity";
     const string MatDir = "Assets/Materials/Placeholder";
-    const string FontPath = "Assets/Fonts/NanumGothic-Regular.ttf";
+    const string FontPath = "Assets/Font/Noto_Serif_KR/static/NotoSerifKR-Regular.ttf";
     const float DeskTop = 0.75f;
 
     static Font font;

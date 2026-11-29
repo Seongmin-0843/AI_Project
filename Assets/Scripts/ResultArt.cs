@@ -48,6 +48,7 @@ public class ResultArt : MonoBehaviour
     // 크게 나타났다가 쾅 작아지고(살짝 눌림) 제 크기로
     IEnumerator StampRun()
     {
+        Sound.Play("Stamp"); // 소리 파일 앞 0.54초가 무음이라 지금 틀면 쾅 하는 순간(0.3 + 0.22초 뒤)과 맞음
         yield return new WaitForSeconds(0.3f);
         stamp.gameObject.SetActive(true);
         yield return Scale(stampStart, 0.9f, 0.22f, 0f);

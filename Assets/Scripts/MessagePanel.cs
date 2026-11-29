@@ -7,6 +7,9 @@ public class MessagePanel : MonoBehaviour
 {
     public GameObject panel;
     public Text body, buttonLabel;
+    [Tooltip("있으면 글의 \\f 뒤를 오른쪽 단에 쓴다 (업무 지시문)")]
+    public Text side;
+    int maxSize;
 
     Action onButton;
     bool hideOnPress;
@@ -14,20 +17,45 @@ public class MessagePanel : MonoBehaviour
     void Awake()
     {
         // 글이 길면 영역 안에 들어가도록 글씨를 줄임. 최대 크기는 Inspector의 Font Size
-        body.resizeTextForBestFit = true;
-        body.resizeTextMaxSize = body.fontSize;
-        body.resizeTextMinSize = 16;
+        maxSize = body.fontSize;
+        foreach (var t in new[] { body, side })
+        {
+            if (t == null) continue;
+            t.resizeTextForBestFit = true;
+            t.resizeTextMaxSize = maxSize;
+            t.resizeTextMinSize = 16;
+        }
         panel.SetActive(false);
     }
 
     // hideOnPress=false: 버튼을 눌러도 바로 닫지 않음 (페이드가 덮은 뒤 Hide로 닫기)
     public void Show(string text, string button, Action action, bool hideOnPress = true)
     {
-        body.text = text;
+        var parts = text.Split('\f');
+        if (side == null) body.text = string.Join("\n\n", parts);
+        else { body.text = parts[0]; side.text = parts.Length > 1 ? parts[1] : ""; }
         buttonLabel.text = button;
         onButton = action;
         this.hideOnPress = hideOnPress;
         panel.SetActive(true);
+        FitSize();
+    }
+
+    // 두 단의 글씨 크기를 맞춘다: 각자 들어가는 크기 중 작은 쪽으로
+    void FitSize()
+    {
+        if (side == null) return;
+        Canvas.ForceUpdateCanvases();
+        body.resizeTextMaxSize = side.resizeTextMaxSize = Mathf.Min(Fit(body), Fit(side));
+    }
+
+    int Fit(Text t)
+    {
+        var g = new TextGenerator();
+        var settings = t.GetGenerationSettings(t.rectTransform.rect.size);
+        settings.resizeTextMaxSize = maxSize;
+        g.Populate(t.text, settings);
+        return g.fontSizeUsedForBestFit;
     }
 
     public void Press()

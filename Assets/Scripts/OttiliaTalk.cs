@@ -20,7 +20,7 @@ public class OttiliaTalk : MonoBehaviour
     // 클릭은 화면 전체 버튼(Next)이 받는다
     void Update()
     {
-        if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) Next();
+        if (!PauseMenu.Blocking && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) Next();
     }
 
     // Resources/Portraits 폴더의 그림(이름이 Ottilia로 시작하는 것만, 말풍선 Ottilia_text 제외) 중 하나를 대사마다 무작위로 (바로 앞 대사와는 다른 그림). 없으면 씬에 지정된 임시 그림.
