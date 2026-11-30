@@ -19,6 +19,8 @@ public class DeskFlow : MonoBehaviour
     public RestorePanel restore;
     public CutscenePlayer cutscene;
     public StampMotion stampMotion;
+    [Tooltip("마지막 날 통과 뒤 채무 상환 완료 확인서 (NUMB > Add Missing Objects). 비어 있으면 결과 화면에서 처음부터 다시")]
+    public ConfirmPanel confirm;
     public Text feedback;
     [Tooltip("테스트용: 이 스테이지부터 시작 (이전 스테이지 빚은 갚은 것으로 침). M10에서 1로 고정")]
     public int startStage = 1;
@@ -51,21 +53,38 @@ public class DeskFlow : MonoBehaviour
 
     // 튜토리얼 안내(TutorialGuide)가 읽는 상태
     public Transaction Current => current;
-    public bool Busy => directive.panel.activeSelf || result.panel.activeSelf || (notice != null && notice.panel.activeSelf) || (cutscene != null && cutscene.IsPlaying);
+    public bool Busy => directive.panel.activeSelf || result.panel.activeSelf || (notice != null && notice.panel.activeSelf) || (cutscene != null && cutscene.IsPlaying) || (confirm != null && confirm.IsOpen);
+
+    // [현재 스테이지 다시 시작] (일시 정지 메뉴): 씬을 다시 불러와 이 스테이지 처음부터.
+    // 남은 채무는 그 스테이지 시작 때로 돌아가고, 이미 본 튜토리얼은 다시 나오지 않는다 (실패 후 재시도와 같게)
+    static int restartStage;
+    static int[] restartTutorials = new int[0];
+
+    public void RestartStage()
+    {
+        restartStage = stage;
+        restartTutorials = tutorialShown.ToArray();
+        SceneFader.Load(gameObject.scene.name);
+    }
 
     void Start()
     {
+        Sound.Music("GAME_BGM");
         Highlighter.Attach(directive.body); // 형광펜은 업무 지시문에만
+        if (directive.side != null) Highlighter.Attach(directive.side);
         templates = GameData.LoadTemplates();
         names = GameData.LoadNames();
         stages = GameData.LoadStages();
         phrases = GameData.LoadPhrases();
         memorySets = GameData.LoadMemorySets(templates);
-        stage = startStage;
+        bool restarted = restartStage > 0;
+        stage = restarted ? restartStage : startStage;
+        if (restarted) tutorialShown.UnionWith(restartTutorials);
+        restartStage = 0;
         remainingDebt = stages.Where(s => s.Stage >= stage).Sum(s => s.Debt);
         cutscenes = GameData.LoadCutscenes();
         // 인트로는 1일차부터 시작할 때만 (테스트로 startStage를 올리면 건너뜀)
-        if (stage == 1) PlayCutscene("Intro", StartStage, fromGame: false); // 게임을 켜자마자라 검은 화면에서 바로
+        if (stage == 1 && !restarted) PlayCutscene("Intro", StartStage, fromGame: false); // 게임을 켜자마자라 검은 화면에서 바로
         else StartStage();
     }
 
@@ -183,17 +202,18 @@ public class DeskFlow : MonoBehaviour
 
     string DirectiveText() => Emphasis.Rich(RawDirective(), onDark: false);
 
+    // \f = 단 나누기 (왼쪽: 지시 내용, 오른쪽: 금액·건수·규정). MessagePanel에 오른쪽 단이 없으면 빈 줄로 이어 붙음
     string RawDirective()
     {
         var rules = Enumerable.Range(1, stage).Select(i => $"{i}. {Phrase($"Rule.{i}")}");
         if (InOvertime)
-            return $"<b>야근 지시 — {stage}일차</b>\n\n{Phrase("Directive.OT")}\n\n" +
+            return $"<b>야근 지시 — {stage}일차</b>\n\n{Phrase("Directive.OT")}\f" +
                    $"야근에서 벌 금액: <b>{overtimeTarget:N0} 기억</b>\n처리할 거래: 최대 {queue.Count}건\n\n" +
                    $"<b>■ 규정</b>\n{string.Join("\n", rules)}\n\n— 책임자 오틸리아";
         int tutorials = queue.Count(t => t.Template.Tutorial);
         string count = tutorials > 0 ? $"{queue.Count - tutorials}건 (튜토리얼 {tutorials}건 별도)" : $"{queue.Count}건";
         return $"<b>업무 지시 — {stage}일차 · {Info.Title}</b>\n\n" +
-               $"{Phrase($"Directive.{stage}")}\n\n" +
+               $"{Phrase($"Directive.{stage}")}\f" +
                $"오늘 갚을 빚: <b>{Info.Debt:N0} 기억</b>\n처리할 거래: {count}\n\n" +
                $"<b>■ 규정</b>\n{string.Join("\n", rules)}\n\n— 책임자 오틸리아";
     }
@@ -209,8 +229,9 @@ public class DeskFlow : MonoBehaviour
             var report = Report(true, InOvertime ? "통과 (야근)" : "통과", InOvertime ? "Result.OTPass" : "Result.Pass",
                 InOvertime ? $"낮 업무에서 번 금액 {dayEarned:N0}   ·   야근에서 벌 금액 {overtimeTarget:N0}   ·   남은 채무 {remainingDebt:N0}"
                            : $"그날 갚을 빚 {debt:N0}   ·   초과 실적 {earned - debt:N0}   ·   남은 채무 {remainingDebt:N0}");
-            // ponytail: 다음 스테이지 템플릿이 아직 없으면 1일차부터 다시 (M7에서 스테이지 3·4 추가)
             if (hasNext) ShowAfterCutscene("Clear", report, "다음 날", () => NextDay(() => { stage++; StartStage(); }), hideOnPress: false);
+            // 마지막 날: 클리어 컷씬 → 검게 → 확인서 서명 → 접수 → 타이틀 (결과 화면 없음)
+            else if (confirm != null) PlayCutscene(CutId("Clear"), null, onEnding: () => confirm.Show(stage, () => SceneFader.Load("Title")));
             else ShowAfterCutscene("Clear", report, "처음부터 다시 하기", () => NextDay(() => { stage = 1; remainingDebt = stages.Sum(s => s.Debt); StartStage(); }), hideOnPress: false);
         }
         else if (!overtimeUsed && OfferOvertime(debt - earned)) { }
@@ -242,8 +263,8 @@ public class DeskFlow : MonoBehaviour
         int interest = Scoring.RoundTo10(shortfall * 0.2);
         int target = shortfall + interest;
         var used = new HashSet<string>(queue.Select(t => t.Template.Id));
-        // ponytail: 스테이지 4 최종 감사 템플릿 제외는 M7에서 그 템플릿이 생기면 추가
-        var pool = templates.Where(t => t.Stage == stage && !t.Tutorial && !used.Contains(t.Id)).ToList();
+        // 최종 감사(Audit) 템플릿은 야근에 쓰지 않는다 (기획서 6장)
+        var pool = templates.Where(t => t.Stage == stage && !t.Tutorial && t.Type != "Audit" && !used.Contains(t.Id)).ToList();
         if (pool.Select(t => t.Reward).OrderByDescending(r => r).Take(OvertimeMax).Sum() < target) return false;
 
         overtimeUsed = true;
@@ -257,11 +278,16 @@ public class DeskFlow : MonoBehaviour
 
     public void OpenDocuments()
     {
+        Sound.Play("Page"); // 종이 넘기는 소리
         current.Viewed = true;
         view.Show(current);
     }
 
-    public void OpenDirective() => directive.Show(DirectiveText(), "닫기", null);
+    public void OpenDirective()
+    {
+        Sound.Play("Page");
+        directive.Show(DirectiveText(), "닫기", null);
+    }
 
     public void OpenTerminal()
     {

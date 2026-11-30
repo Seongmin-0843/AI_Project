@@ -37,3 +37,16 @@ S3_05A,3,5,Lookup,250,첫 아르바이트를 마치고 먹은 야식,첫 아르�
 S3_05B,3,5,Lookup,250,옛 친구와 십 년 만에 나눈 인사,옛 친구와 십 년 만에 나눈 인사,Y,Y,-,Y,우정,,31,-,OwnerMismatch@Lookup,Reject
 S3_06A,3,6,Rule,350,할머니께 처음 손편지를 드린 명절,할머니께 처음 손편지를 드린 명절,Y,Y,N,Y,가족,,12,-,NameMismatch@Contract|ConsentMissing@Application,Reject
 S3_06B,3,6,Rule,350,수능 전날 밤 가족과 먹은 저녁,수능 전날 밤 혼자 먹은 저녁,Y,Y,N,Y,가족,,18,-,DescMismatch@Contract|ConsentMissing@Application,Reject
+S4_01A,4,1,Basic,200,아버지 트럭 조수석에서 처음 본 함박눈,아버지 트럭 조수석에서 처음 본 함박눈,Y,Y,-,Y,가족,,22,-,,Approve
+S4_01B,4,1,Basic,200,회사 옥상에서 동료들과 본 새해 일출,회사 옥상에서 동료들과 본 새해 일몰,N,Y,-,Y,일상,,29,-,SignMissing@Application|DescMismatch@Contract,Reject
+S4_02A,4,2,Lookup,250,외할머니 댁 평상에서 먹은 수박,외할머니 댁 평상에서 먹은 수박,Y,Y,Y,Y,가족,,7,-,UnderTen@Lookup,Reject
+S4_02B,4,2,Lookup,250,고등학교 축제 무대에서 친 첫 기타 공연,고등학교 축제 무대에서 친 첫 기타 공연,Y,Y,Y,Y,학교,,17,-,,Approve
+S4_03A,4,3,Restore,300,처음 혼자 떠난 기차 여행의 하루,처음 혼자 떠난 기차 여행의 하루,Y,Y,-,Y,여행,,26,MS08,,Approve
+S4_03B,4,3,Restore,300,"중학교 졸업식 날, 친구들과 반지를 맞춘 하루","중학교 졸업식 날, 친구들과 반지를 맞춘 하루",Y,Y,N,Y,우정,,15,MS09,RestoreMismatch@Restore|ConsentMissing@Application,Reject
+S4_04A,4,4,Lookup,250,오랜 친구의 개업식에서 건넨 첫 축하 인사,오랜 친구의 개업식에서 건넨 첫 축하 인사,Y,Y,-,Y,우정,,33,-,OwnerMismatch@Lookup,Reject
+S4_04B,4,4,Lookup,250,유치원 학예회에서 입은 토끼 옷,유치원 학예회에서 입은 토끼 옷,Y,Y,Y,Y,학교,기념일,6,-,KindMismatch@Lookup|UnderTen@Lookup,Reject
+S4_05A,4,5,Restore,300,"여덟 살 여름, 아버지와 처음 연을 날린 하루","여덟 살 여름, 아버지와 처음 연을 날린 하루",Y,Y,Y,Y,가족,,8,MS10,UnderTen@Lookup,Reject
+S4_05B,4,5,Restore,300,"수능 날, 시험장에서 보낸 긴 하루","수능 날, 시험장에서 보낸 긴 하루",Y,Y,Y,Y,학교,,18,MS11,,Approve
+S4_06A,4,6,Restore,300,첫 자취방에 친구들과 이삿짐을 옮긴 하루,첫 자취방에 친구들과 이삿짐을 옮긴 하루,Y,Y,-,Y,일상,,24,MS12,NameMismatch@Contract|RestoreMismatch@Restore,Reject
+S4_06B,4,6,Restore,300,딸이 처음 걸음마를 뗀 하루,딸이 처음 걸음마를 뗀 하루,Y,Y,-,Y,가족,,41,MS13,,Approve
+S4_07,4,7,Audit,500,전학 가던 날 친구들이 써 준 롤링 페이퍼,전학 가던 날 친구들이 써 준 롤링 페이퍼,Y,Y,N,Y,우정,,16,-,NameMismatch@Application|AgeMismatch@Lookup|ConsentMissing@Application,Reject,,13

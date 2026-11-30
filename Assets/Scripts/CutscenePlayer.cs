@@ -145,11 +145,16 @@ public class CutscenePlayer : MonoBehaviour
     {
         line.text = "";
         float shown = 0f;
+        int count = 0;
         while (shown < text.Length)
         {
             if (Pressed()) break; // 나오는 중에 클릭하면 바로 다 보여 줌
             shown += charsPerSecond * Dt;
-            line.text = text.Substring(0, Mathf.Min(text.Length, (int)shown));
+            int now = Mathf.Min(text.Length, (int)shown);
+            // 새 글자가 나오면 타자 소리 (한 프레임에 여러 글자여도 한 번, 띄어쓰기·줄바꿈은 소리 없음)
+            if (now > count && !char.IsWhiteSpace(text[now - 1]) && !PauseMenu.Blocking) Sound.Play("Cutscene_typing");
+            count = now;
+            line.text = text.Substring(0, now);
             yield return null;
         }
         line.text = text;
@@ -158,9 +163,9 @@ public class CutscenePlayer : MonoBehaviour
     // 게임 시작 직후처럼 한 프레임이 길어도 페이드·타자가 건너뛰지 않게 프레임 시간을 1/30초로 제한
     static float Dt => Mathf.Min(Time.unscaledDeltaTime, 1f / 30f);
 
-    static bool Pressed() =>
+    static bool Pressed() => !PauseMenu.Blocking && (
         (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) ||
-        (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame);
+        (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame));
 
     void ShowLine(CutLine l)
     {

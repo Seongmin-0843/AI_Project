@@ -31,9 +31,59 @@ public static partial class DeskSceneBuilder
             return false;
         }
 
+        // 게임 글꼴: 씬의 모든 글자(꺼진 오브젝트 포함)를 FontPath 글꼴로
+        if (font == null) Debug.LogError($"글꼴이 없습니다: {FontPath}");
+        else foreach (var t in Object.FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (t.GetComponentInParent<SettingsMenu>(true) != null || t.GetComponentInParent<ConfirmPanel>(true) != null || t.GetComponentInParent<PauseMenu>(true) != null) continue; // 설정 화면·일시 정지 메뉴·확인서는 굵기별 글꼴을 따로 씀
+            if (t.font != font) { Undo.RecordObject(t, "Font"); t.font = font; }
+            // 이 글꼴은 줄 높이가 커서, 칸 높이에 한 줄도 다 안 들어가면 유니티가 글자를 통째로 숨긴다 (예: 컷씬 이름 칸) → 넘쳐도 보이게
+            if (t.verticalOverflow == VerticalWrapMode.Truncate && !t.resizeTextForBestFit && t.rectTransform.rect.height > 0f)
+            {
+                var gen = new TextGenerator();
+                gen.Populate("가", t.GetGenerationSettings(t.rectTransform.rect.size));
+                if (gen.lineCount == 0 || gen.characterCountVisible == 0) { Undo.RecordObject(t, "Overflow"); t.verticalOverflow = VerticalWrapMode.Overflow; }
+            }
+        }
+
         // M5: 업무 지시문 화면·결과 화면
         if (flow.directive == null) flow.directive = BuildMessagePanel(canvas.transform, "DirectivePanel");
         if (flow.result == null) flow.result = BuildMessagePanel(canvas.transform, "ResultPanel");
+        // 사용자 요청(2026-11-29): 업무 지시문 글씨가 작음 → 종이를 넓혀 두 단(왼쪽 지시 내용, 오른쪽 금액·규정)으로 나누고 글씨를 키움
+        if (flow.directive.side == null)
+        {
+            var body = flow.directive.body;
+            var paper = (RectTransform)body.transform.parent;
+            Undo.RecordObject(paper, "Directive size");
+            Undo.RecordObject(body, "Directive font");
+            Undo.RecordObject(body.rectTransform, "Directive body");
+            paper.sizeDelta = new Vector2(1700f, paper.sizeDelta.y);
+            body.fontSize = 34;
+            Place(body.rectTransform, Vector2.zero, new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
+            body.rectTransform.offsetMin = new Vector2(70f, 140f);
+            body.rectTransform.offsetMax = new Vector2(-40f, -70f);
+
+            var side = Object.Instantiate(body, paper);
+            side.name = "Side";
+            Place(side.rectTransform, new Vector2(0.5f, 0f), Vector2.one, Vector2.zero, Vector2.zero);
+            side.rectTransform.offsetMin = new Vector2(40f, 140f);
+            side.rectTransform.offsetMax = new Vector2(-70f, -70f);
+            Undo.RegisterCreatedObjectUndo(side.gameObject, "Directive side");
+
+            var line = new GameObject("Divider", typeof(RectTransform), typeof(Image));
+            line.transform.SetParent(paper, false);
+            line.GetComponent<Image>().color = new Color(0.15f, 0.15f, 0.15f, 0.25f);
+            line.GetComponent<Image>().raycastTarget = false;
+            Place((RectTransform)line.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
+            ((RectTransform)line.transform).offsetMin = new Vector2(-1f, 140f);
+            ((RectTransform)line.transform).offsetMax = new Vector2(1f, -70f);
+            Undo.RegisterCreatedObjectUndo(line, "Directive divider");
+
+            Undo.RecordObject(flow.directive, "Directive side");
+            flow.directive.side = side;
+            EditorUtility.SetDirty(flow.directive);
+            Debug.Log("[추가] 업무 지시문 오른쪽 단 (DirectivePanel/Paper/Side)");
+        }
         // 도장 전 할 일이 남았을 때의 작은 안내 팝업 ("기억 조회가 필요합니다.")
         if (flow.notice == null) flow.notice = BuildMessagePanel(canvas.transform, "NoticePanel", new Vector2(600f, 260f));
 
@@ -120,6 +170,65 @@ public static partial class DeskSceneBuilder
             EditorUtility.SetDirty(rt);
             EditorUtility.SetDirty(label);
             Debug.Log("[변경] 컷씬 [건너뛰기] 버튼 크기 220x60 → 150x40");
+        }
+
+        // 엔딩: 채무 상환 완료 확인서 (서명 → 제출). 컷씬 바로 아래에 두어 컷씬이 걷히면서 드러나게
+        if (flow.confirm == null)
+        {
+            flow.confirm = BuildConfirmPanel(canvas.transform);
+            flow.confirm.transform.SetSiblingIndex(flow.cutscene.transform.GetSiblingIndex());
+            Undo.RegisterCreatedObjectUndo(flow.confirm.gameObject, "Confirm");
+            EditorUtility.SetDirty(flow);
+            Debug.Log("[추가] 채무 상환 완료 확인서");
+        }
+
+        // 게임 도중 ESC 설정 화면: 타이틀과 같은 화면(Assets/UI). 자기 Canvas로 모든 UI 위에 그린다
+        if (Object.FindFirstObjectByType<SettingsMenu>(FindObjectsInactive.Include) == null && TitleSceneBuilder.LoadAssets())
+        {
+            var menu = TitleSceneBuilder.BuildSettings(canvas.transform);
+            var shade = menu.panel.GetComponent<Image>(); var sc = shade.color; sc.a = 0.95f; shade.color = sc; // 책상 서류 글자가 비쳐 보이지 않게 더 어둡게
+            var c = menu.gameObject.AddComponent<Canvas>();
+            c.overrideSorting = true;
+            c.sortingOrder = 100;
+            menu.gameObject.AddComponent<GraphicRaycaster>();
+            Undo.RegisterCreatedObjectUndo(menu.gameObject, "Settings");
+            Debug.Log("[추가] ESC 설정 화면");
+        }
+
+        // 설정 화면 슬라이더 손잡이: 동그라미 → 네모
+        var boxSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/UI/Images/Box.png");
+        var settingsMenu = Object.FindFirstObjectByType<SettingsMenu>(FindObjectsInactive.Include);
+        if (settingsMenu != null && boxSprite != null)
+            foreach (var sl in new[] { settingsMenu.brightness, settingsMenu.volume })
+                if (sl != null && sl.handleRect != null && sl.handleRect.GetComponent<Image>() is Image h && h.sprite != boxSprite)
+                {
+                    Undo.RecordObject(h, "Handle");
+                    h.sprite = boxSprite;
+                    Undo.RecordObject(sl.handleRect, "Handle");
+                    sl.handleRect.sizeDelta = new Vector2(24f, -4f); // 슬라이더가 세로를 칸 높이(28)에 맞추므로 → 24×24 정사각형
+                    Debug.Log("[변경] 설정 슬라이더 손잡이 네모");
+                }
+
+        // 게임 도중 ESC 일시 정지 메뉴 (계속하기 / 환경 설정 / 현재 스테이지 다시 시작 / 메인 화면으로). 설정 화면 바로 아래 층
+        if (Object.FindFirstObjectByType<PauseMenu>(FindObjectsInactive.Include) == null && TitleSceneBuilder.LoadAssets())
+        {
+            var pause = TitleSceneBuilder.BuildPause(canvas.transform);
+            pause.settings = Object.FindFirstObjectByType<SettingsMenu>(FindObjectsInactive.Include);
+            pause.flow = flow;
+            var c = pause.gameObject.AddComponent<Canvas>();
+            c.overrideSorting = true;
+            c.sortingOrder = 99;
+            pause.gameObject.AddComponent<GraphicRaycaster>();
+            Undo.RegisterCreatedObjectUndo(pause.gameObject, "Pause");
+            Debug.Log("[추가] ESC 일시 정지 메뉴");
+        }
+        var pauseMenu = Object.FindFirstObjectByType<PauseMenu>(FindObjectsInactive.Include);
+        if (pauseMenu != null && pauseMenu.confirmBox == null && TitleSceneBuilder.LoadAssets())
+        {
+            TitleSceneBuilder.BuildPauseConfirm(pauseMenu);
+            Undo.RegisterCreatedObjectUndo(pauseMenu.confirmBox, "PauseConfirm");
+            EditorUtility.SetDirty(pauseMenu);
+            Debug.Log("[추가] 일시 정지 메뉴 확인 창");
         }
 
         // 튜토리얼 안내: 화살표. 컷씬보다는 아래, 다른 UI보다는 위
@@ -358,6 +467,108 @@ public static partial class DeskSceneBuilder
     const int SkipFont = 20;
 
     // 전체 화면 검은 배경 + 16:9 이미지(비율 유지) + 화면 아래 자막 띠(이름 + 대사)
+    // 확인서 그림(Portraits/채무상환확인서, 1672×941) 위 칸 자리. 그림 픽셀 좌표(왼쪽 위 기준)를 그림 비율 앵커로
+    const float CW = 1672f, CH = 941f;
+    static RectTransform OnPaper(RectTransform rt, float x0, float y0, float x1, float y1)
+    {
+        Place(rt, new Vector2(x0 / CW, 1f - y1 / CH), new Vector2(x1 / CW, 1f - y0 / CH), Vector2.zero, Vector2.zero);
+        return rt;
+    }
+
+    static Text PaperText(Transform paper, string name, string content, int size, float x0, float y0, float x1, float y1, bool bold = false, TextAnchor anchor = TextAnchor.MiddleCenter)
+    {
+        var t = MakeText(paper, name, content, size, new Color(0.1f, 0.09f, 0.08f), anchor);
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+        if (bold) t.font = BoldFont();
+        OnPaper(t.rectTransform, x0, y0, x1, y1);
+        return t;
+    }
+
+    // 굵은 글씨는 Bold 글꼴 파일로 (기본 Text의 굵게는 이 글꼴에서 거의 티가 안 남)
+    static Font BoldFont() => AssetDatabase.LoadAssetAtPath<Font>("Assets/Font/Noto_Serif_KR/static/NotoSerifKR-Bold.ttf") ?? font;
+
+    static ConfirmPanel BuildConfirmPanel(Transform root)
+    {
+        var holder = new GameObject("ConfirmPanel", typeof(RectTransform));
+        holder.transform.SetParent(root, false);
+        Place((RectTransform)holder.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+        var bg = new GameObject("Panel", typeof(RectTransform), typeof(Image));
+        bg.transform.SetParent(holder.transform, false);
+        bg.GetComponent<Image>().color = Color.black; // 책상 클릭을 막음
+        Place((RectTransform)bg.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+        var paperGo = new GameObject("Paper", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
+        paperGo.transform.SetParent(bg.transform, false);
+        var paper = (RectTransform)paperGo.transform;
+        Place(paper, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var raw = paperGo.GetComponent<RawImage>();
+        raw.texture = Resources.Load<Texture2D>("Portraits/채무상환확인서");
+        raw.raycastTarget = false;
+        var fitter = paperGo.GetComponent<AspectRatioFitter>();
+        fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        fitter.aspectRatio = CW / CH;
+
+        PaperText(paper, "Title", "채무 상환 완료 확인서", 54, 505, 105, 1165, 195, true);
+        string[] labels = { "성명", "채무 상태", "상환 완료일" }, values = { "베라", "전액 상환", "4일차" };
+        Text day = null;
+        for (int i = 0; i < 3; i++)
+        {
+            float y0 = 367 + i * 62, y1 = y0 + 62;
+            PaperText(paper, "Label" + i, labels[i], 34, 418, y0, 700, y1, true);
+            var v = PaperText(paper, "Value" + i, values[i], 36, 700, y0, 1255, y1, true);
+            if (i == 2) day = v;
+        }
+        PaperText(paper, "SignLabel", "서명", 42, 330, 613, 440, 736, true);
+
+        var padGo = new GameObject("SignaturePad", typeof(RectTransform), typeof(RawImage));
+        padGo.transform.SetParent(paper, false);
+        OnPaper((RectTransform)padGo.transform, 445, 618, 1345, 731);
+        padGo.GetComponent<RawImage>().color = Color.white; // 그림 투명 부분은 종이가 비침
+        var pad = padGo.AddComponent<SignaturePad>();
+        pad.texWidth = 1200; pad.texHeight = 151; // 칸 비율 900:113
+
+        var hint = PaperText(paper, "Hint", "서명란에 마우스를 누른 채 끌어 서명하세요.", 22, 323, 739, 1350, 763);
+        hint.color = new Color(0.6f, 0.1f, 0.1f);
+
+        var submitGo = new GameObject("SubmitButton", typeof(RectTransform), typeof(Image), typeof(Button));
+        submitGo.transform.SetParent(paper, false);
+        OnPaper((RectTransform)submitGo.transform, 640, 796, 1032, 872);
+        var submitImg = submitGo.GetComponent<Image>();
+        submitImg.color = new Color(1f, 1f, 1f, 0f); // 버튼 그림은 확인서에 있음. 마우스를 올리면 살짝 밝게
+        var submit = submitGo.GetComponent<Button>();
+        var colors = submit.colors;
+        colors.normalColor = new Color(1f, 1f, 1f, 0f);
+        colors.highlightedColor = colors.selectedColor = new Color(1f, 1f, 1f, 0.12f);
+        colors.pressedColor = new Color(0f, 0f, 0f, 0.15f);
+        colors.disabledColor = new Color(1f, 1f, 1f, 0f);
+        submit.colors = colors;
+        var label = MakeText(submitGo.transform, "Text", "제출", 48, new Color(0.98f, 0.95f, 0.9f), TextAnchor.MiddleCenter);
+        label.font = BoldFont();
+        label.verticalOverflow = VerticalWrapMode.Overflow;
+        Place(label.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+        var band = new GameObject("Received", typeof(RectTransform), typeof(Image));
+        band.transform.SetParent(bg.transform, false);
+        band.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.92f); // 화면 가운데 띠 (클릭도 막음)
+        Place((RectTransform)band.transform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(0f, 180f));
+        var msg = MakeText(band.transform, "Text", "채무 상환 완료 확인서가 접수되었습니다.", 46, Color.white, TextAnchor.MiddleCenter);
+        msg.verticalOverflow = VerticalWrapMode.Overflow;
+        Place(msg.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+        var panel = holder.AddComponent<ConfirmPanel>();
+        panel.panel = bg;
+        panel.pad = pad;
+        panel.submit = submit;
+        panel.hint = hint;
+        panel.received = band;
+        panel.dayValue = day;
+        hint.gameObject.SetActive(false);
+        band.SetActive(false);
+        bg.SetActive(false);
+        return panel;
+    }
+
     static CutscenePlayer BuildCutscenePlayer(Transform root)
     {
         var bg = new GameObject("CutscenePanel", typeof(RectTransform), typeof(Image));
