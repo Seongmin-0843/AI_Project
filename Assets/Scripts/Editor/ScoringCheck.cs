@@ -94,7 +94,7 @@ public static class ScoringCheck
 
         // M7 규정 위반 (3점)
         var consent = T(350, "Reject", E("ConsentMissing", "Application"));
-        foreach (var key in new[] { "Application.Attachment+Rule.3", "Lookup.Age+Rule.3", "Application.Attachment" })
+        foreach (var key in new[] { "Application.Attachment+Rule.3", "Lookup.Age+Rule.3", "Application.Attachment", "Rule.3" })
             Expect($"동의서 누락: {key}", Scoring.Calculate(Tx(consent, Stamp.Reject, key), Stamp.Reject), 350);
         Expect("동의서 누락에 규정 4 (틀린 사유)", Scoring.Calculate(Tx(consent, Stamp.Reject, "Lookup.Age+Rule.4"), Stamp.Reject), 0);
         Expect("동의서 누락에 저장 시기 한 칸 (틀린 사유)", Scoring.Calculate(Tx(consent, Stamp.Reject, "Lookup.Age"), Stamp.Reject), 0);

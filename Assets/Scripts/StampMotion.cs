@@ -13,7 +13,7 @@ public class StampMotion : MonoBehaviour
     public Color paperColor = new Color(0.97f, 0.96f, 0.92f);
     Material paperMat;
     [Tooltip("종이를 놓을 자리: 서류 더미 위치 기준 (m). 다른 물체와 겹치거나 화면 밖이면 조정")]
-    public Vector3 paperOffset = new Vector3(-0.14f, 0f, -0.23f);
+    public Vector3 paperOffset = new Vector3(-0.14f, 0f, -0.15f);
     [Tooltip("1보다 크면 빨라짐")]
     public float speed = 1f;
     [Tooltip("도장 찍는 종이를 책상에서 띄울 높이 (m). 마우스를 올려 커진 서류 더미보다는 항상 위에 놓인다")]
@@ -68,6 +68,7 @@ public class StampMotion : MonoBehaviour
         yield return Fly(stamp, above, ready, rot, rot, 0f, 0.4f, EaseOut);   // 조준하듯 점점 느려지며 내려감
         yield return new WaitForSeconds(0.08f / speed);                   // 숨 고르기
         yield return Fly(stamp, ready, surface, rot, rot, 0f, 0.045f, EaseIn); // 확 내려찍기
+        Sound.Play("Stamp_1"); // 소리 앞 무음이 0.02초뿐이라 닿는 순간에 바로 튼다
         PlaceMark(approve);
         yield return new WaitForSeconds(0.35f / speed);                   // 꾹 누른 채
         yield return Fly(stamp, surface, above, rot, rot, 0f, 0.09f, EaseOut); // 확 들어올림
@@ -86,8 +87,9 @@ public class StampMotion : MonoBehaviour
             ClickInteractor.Blocked = true;
             var land = tray.NextTop();
             var rot = tray.transform.rotation * Quaternion.Euler(0f, UnityEngine.Random.Range(-4f, 4f), 0f);
-            StartCoroutine(Shrink(sheet, tray.Fit(PaperSize.x, PaperSize.z), 0.4f / speed)); // 날아가며 서류함 크기에 맞게 줄어듦
+            var shrink = StartCoroutine(Shrink(sheet, tray.Fit(PaperSize.x, PaperSize.z), 0.4f / speed)); // 날아가며 서류함 크기에 맞게 줄어듦
             yield return Fly(sheet, sheet.position, land, sheet.rotation, rot, 0.15f, 0.4f);
+            yield return shrink; // 다 줄어든 크기를 서류함이 기억하게
             tray.Keep(sheet.gameObject);
             sheet = null;
             mark = null;

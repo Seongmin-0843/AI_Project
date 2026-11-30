@@ -5,6 +5,7 @@ using UnityEngine.UI;
 // 소리 재생. 씬에 따로 놓을 필요 없음 (처음 부를 때 스스로 만들어지고 씬이 바뀌어도 남음).
 // 소리 파일은 Assets/Resources/Sounds에 둔다. 전체 볼륨은 설정 화면의 볼륨(AudioListener.volume)을 따른다.
 //   Sound.Music("GAME_BGM")  배경 음악 바꾸기 (같은 곡이면 그대로)
+//   Sound.StopMusic()        배경 음악 끄기
 //   Sound.Play("UI_Click")   효과음 한 번
 //   Sound.ClickOn(button…)   버튼을 누를 때 UI_Click
 public class Sound : MonoBehaviour
@@ -54,6 +55,9 @@ public class Sound : MonoBehaviour
         s.music.clip = c;
         s.music.Play();
     }
+
+    // 배경 음악 끄기 (엔딩 크레딧은 무음). 다음 Music 호출 때 다시 틀어짐
+    public static void StopMusic() => Inst.music.Stop();
 
     public static void Play(string name, float volume = 1f)
     {

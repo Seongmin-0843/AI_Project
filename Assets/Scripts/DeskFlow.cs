@@ -70,6 +70,13 @@ public class DeskFlow : MonoBehaviour
     void Start()
     {
         Sound.Music("GAME_BGM");
+        // 기본 UI로 만든 버튼에 버튼 그림 (따로 그림이 있는 버튼은 제외)
+        var canvas = view.panel.transform.parent;
+        foreach (var path in new[] { "DocumentPanel/CloseButton", "DocumentPanel/RulesButton", "DocumentPanel/FindingPanel/RecordButton", "DocumentPanel/Lookup/RestoreButton",
+                                     "ReasonDialog/Box/ConfirmButton", "ReasonDialog/Box/CancelButton", "DirectivePanel/Paper/Button", "NoticePanel/Paper/Button", "CutscenePanel/SkipButton" })
+            ButtonSkin.Apply(canvas.Find(path));
+        var skip = (RectTransform)canvas.Find("CutscenePanel/SkipButton");
+        if (skip != null) skip.sizeDelta = new Vector2(Mathf.Max(skip.sizeDelta.x, 190f), skip.sizeDelta.y); // 글자가 판 양끝 점에 닿지 않게
         Highlighter.Attach(directive.body); // 형광펜은 업무 지시문에만
         if (directive.side != null) Highlighter.Attach(directive.side);
         templates = GameData.LoadTemplates();
@@ -231,7 +238,7 @@ public class DeskFlow : MonoBehaviour
                            : $"그날 갚을 빚 {debt:N0}   ·   초과 실적 {earned - debt:N0}   ·   남은 채무 {remainingDebt:N0}");
             if (hasNext) ShowAfterCutscene("Clear", report, "다음 날", () => NextDay(() => { stage++; StartStage(); }), hideOnPress: false);
             // 마지막 날: 클리어 컷씬 → 검게 → 확인서 서명 → 접수 → 타이틀 (결과 화면 없음)
-            else if (confirm != null) PlayCutscene(CutId("Clear"), null, onEnding: () => confirm.Show(stage, () => SceneFader.Load("Title")));
+            else if (confirm != null) PlayCutscene(CutId("Clear"), null, onEnding: () => confirm.Show(stage, () => SceneFader.Load("Credits", 1.5f))); // 확인서 서명 → 엔딩 크레딧 (밝아지는 시간 1.5배) → 타이틀
             else ShowAfterCutscene("Clear", report, "처음부터 다시 하기", () => NextDay(() => { stage = 1; remainingDebt = stages.Sum(s => s.Debt); StartStage(); }), hideOnPress: false);
         }
         else if (!overtimeUsed && OfferOvertime(debt - earned)) { }

@@ -28,6 +28,7 @@ public class DocumentView : MonoBehaviour
     public List<string> Rules { get; set; } = new List<string>();
 
     RectTransform rulesSheet, consentSheet; // 계약서 / 신청서 위에 겹쳐 펴는 종이
+    public RectTransform RulesSheet => rulesSheet; // 튜토리얼이 규정 줄을 가리킬 때 씀
 
     void Awake() => panel.SetActive(false);
 
@@ -85,7 +86,13 @@ public class DocumentView : MonoBehaviour
         if (t.Lookup) Row(c, doc, null, "거래 유형", "기억 판매", 934f, 986f);
         string consent = t.Consent == "Y" ? "첨부" : t.Consent == "N" ? "없음" : "해당 없음";
         Row(c, doc, "Application.Attachment", "첨부 서류", $"보호자 동의서: {consent}", t.Lookup ? 986f : 934f, t.Lookup ? 1038f : 986f);
-        if (t.Consent == "Y") MakeButton(c, "보기", 780f, 990f, 915f, 1034f, () => consentSheet.gameObject.SetActive(true));
+        if (t.Consent == "Y")
+        {
+            // 작은 버튼이라 종이 판 그대로는 눈에 안 띄어, 이름표 칸(LabelFill) 같은 베이지를 조금 더 진하게 입히고 글씨를 굵게
+            var view = MakeButton(c, "보기", 780f, 990f, 915f, 1034f, () => consentSheet.gameObject.SetActive(true));
+            view.GetComponent<Image>().color = new Color(0.85f, 0.8f, 0.7f);
+            view.GetComponentInChildren<Text>().fontStyle = FontStyle.Bold;
+        }
 
         Review(c, t.Lookup);
         SignRow(c, doc, "Application.Sign", t.AppSign ? tx.AppName : "");
@@ -155,7 +162,15 @@ public class DocumentView : MonoBehaviour
     void ShowRules()
     {
         if (rulesButton == null) return; // 메뉴 NUMB > Add Missing Objects 실행 전
-        rulesButton.gameObject.SetActive(Rules.Count >= 3);
+        bool rules = Rules.Count >= 3;
+        rulesButton.gameObject.SetActive(rules);
+        // 아래 버튼 가운데 정렬: [규정 안내문 250][24][닫기 250] 묶음 또는 [닫기] 하나
+        var size = new Vector2(250f, 66f);
+        var close = (RectTransform)panel.transform.Find("CloseButton");
+        if (close != null) { close.sizeDelta = size; close.anchoredPosition = new Vector2(rules ? 137f : 0f, close.anchoredPosition.y); }
+        var rb = (RectTransform)rulesButton.transform;
+        rb.sizeDelta = size;
+        rb.anchoredPosition = new Vector2(-137f, rb.anchoredPosition.y);
         var c = Sheet(ref rulesSheet, contractFields, "거래 규정 안내문");
         SetRules(false);
         const string doc = "거래";
@@ -215,16 +230,16 @@ public class DocumentView : MonoBehaviour
     }
 
     // 종이 위의 작은 버튼
-    void MakeButton(RectTransform c, string label, float x0, float y0, float x1, float y1, UnityEngine.Events.UnityAction action)
+    GameObject MakeButton(RectTransform c, string label, float x0, float y0, float x1, float y1, UnityEngine.Events.UnityAction action)
     {
         var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(c, false);
         At((RectTransform)go.transform, x0, y0, x1, y1);
-        go.GetComponent<Image>().color = new Color(0.2f, 0.2f, 0.21f);
         go.GetComponent<Button>().onClick.AddListener(action);
         var t = MakeText(go.transform, label, noteFontSize, TextAnchor.MiddleCenter);
-        t.color = new Color(0.94f, 0.91f, 0.86f);
         Anchor(t.rectTransform, 0f, 1f, 0f, 0f);
+        ButtonSkin.Apply(go.transform);
+        return go;
     }
 
     // 조회 기록 칸이 없는 거래(스테이지 1)는 빈자리 없이 신청서·계약서를 오른쪽, 발견 목록을 왼쪽으로 반씩 당겨 가운데로 모은다

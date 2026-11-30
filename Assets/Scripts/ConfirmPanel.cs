@@ -31,7 +31,9 @@ public class ConfirmPanel : MonoBehaviour
     public void Show(int day, Action done)
     {
         onDone = done;
-        if (dayValue != null) dayValue.text = $"{day}일차";
+        // 상환 완료일 = 플레이하는 실제 오늘 날짜 (day는 쓰지 않음)
+        var today = DateTime.Today;
+        if (dayValue != null) dayValue.text = $"{today.Year}년 {today.Month}월 {today.Day}일";
         hint.gameObject.SetActive(false);
         received.SetActive(false);
         submit.interactable = true;

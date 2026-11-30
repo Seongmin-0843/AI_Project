@@ -16,9 +16,9 @@ public class Clickable : MonoBehaviour
     bool hovered;
     float k = 1f;
 
-    // 튜토리얼 강조: 모델이 노란빛으로 밝아졌다 어두워지기를 반복 (URP Lit의 Emission)
+    // 튜토리얼 강조: 모델이 흰빛으로 밝아졌다 어두워지기를 반복 (URP Lit의 Emission)
     static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
-    static readonly Color GlowColor = new Color(1f, 0.8f, 0.3f);
+    static readonly Color GlowColor = new Color(0.5f, 0.5f, 0.5f); // 흰빛 (1이면 너무 밝음)
     List<(Material mat, Color baseColor)> glowMats;
     bool glowing;
 
@@ -63,6 +63,7 @@ public class Clickable : MonoBehaviour
     }
 
     public void SetHover(bool on) => hovered = on;
+    public float HoverFactor => k; // 지금 커진 배율 (서류함에 쌓인 종이가 같이 커지게)
 
     public void Click() => onClicked.Invoke();
 }

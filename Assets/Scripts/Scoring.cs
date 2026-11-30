@@ -76,8 +76,8 @@ public static class Scoring
             case "Unregistered": return new[] { "Lookup.Unregistered" };
             // 신청서·계약서 설명은 같은 문장이라 둘 다 인정, 복원된 기억 한 칸만 골라도 인정
             case "RestoreMismatch": return new[] { "Application.Desc+Restore.Result", "Contract.Desc+Restore.Result", "Restore.Result" };
-            // 규정 위반: 규정 문장 + 근거가 되는 항목. 동의서는 '없음' 칸만, 또는 '없음' 칸 + 기억 저장 시기도 인정
-            case "ConsentMissing": return new[] { "Application.Attachment+Rule.3", "Application.Age+Rule.3", "Lookup.Age+Rule.3", "Application.Age+Application.Attachment", "Application.Attachment+Lookup.Age", "Application.Attachment" };
+            // 규정 위반: 규정 문장 + 근거가 되는 항목. 동의서는 '없음' 칸만, 규정 3 한 줄만, 또는 '없음' 칸 + 기억 저장 시기도 인정
+            case "ConsentMissing": return new[] { "Application.Attachment+Rule.3", "Application.Age+Rule.3", "Lookup.Age+Rule.3", "Application.Age+Application.Attachment", "Application.Attachment+Lookup.Age", "Application.Attachment", "Rule.3" };
             // 저장 시기 한 칸만 고르면 '기억 저장 시기 불일치'와 구별되지 않으므로 규정 문장이 꼭 있어야 한다
             case "UnderTen": return new[] { "Lookup.Age+Rule.4", "Application.Age+Rule.4" };
             default: throw new ArgumentException($"항목 조합이 정해지지 않은 오류 종류: {e.Kind}");

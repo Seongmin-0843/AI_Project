@@ -12,6 +12,33 @@ public class TrayStack : MonoBehaviour
     public float thickness = 0.004f;
 
     readonly List<GameObject> sheets = new List<GameObject>();
+    // 쌓인 종이의 원래 자리·크기 (서류함 Visual이 마우스를 올려 커질 때 같이 키우려고)
+    readonly List<(Transform t, Vector3 pos, Vector3 scale)> rest = new List<(Transform, Vector3, Vector3)>();
+    Clickable clickable;
+
+    void Awake() => clickable = GetComponent<Clickable>();
+
+    // 마우스를 올리면 서류함 겉모습(Visual)만 바닥 가운데 기준으로 커져 종이가 바닥·벽에 묻히므로, 종이도 같은 기준·배율로 키운다
+    float K => clickable != null ? clickable.HoverFactor : 1f;
+
+    void LateUpdate()
+    {
+        float k = K;
+        foreach (var (t, pos, scale) in rest)
+        {
+            if (t == null) continue;
+            t.position = transform.position + (pos - transform.position) * k;
+            t.localScale = scale * k;
+        }
+    }
+
+    // 지금 커진 상태에서 놓인 종이면 원래(배율 1) 자리·크기로 되돌려 기억
+    void Remember(GameObject sheet, float k)
+    {
+        sheets.Add(sheet);
+        var t = sheet.transform;
+        rest.Add((t, transform.position + (t.position - transform.position) / k, t.localScale / k));
+    }
 
     public void Add()
     {
@@ -29,30 +56,32 @@ public class TrayStack : MonoBehaviour
         sheet.transform.localScale = new Vector3(w / ls.x, thickness / ls.y, d / ls.z);
         float y = col.center.y - col.size.y / 2f + (floorOffset + thickness * (sheets.Count + 0.5f)) / ls.y;
         sheet.transform.localPosition = new Vector3(col.center.x + Random.Range(-0.008f, 0.008f) / ls.x, y, col.center.z + Random.Range(-0.008f, 0.008f) / ls.z);
-        sheets.Add(sheet);
+        Remember(sheet, 1f); // 위 자리·크기는 배율 1 기준
     }
 
-    // 다음 종이가 놓일 자리 (서류함 바닥 가운데 + 쌓인 높이, 월드 좌표)
+    // 다음 종이가 놓일 자리 (서류함 바닥 가운데 + 쌓인 높이, 월드 좌표. 지금 커진 배율 반영)
     public Vector3 NextTop()
     {
         var col = GetComponent<BoxCollider>();
         float y = col.center.y - col.size.y / 2f + (floorOffset + thickness * sheets.Count) / transform.lossyScale.y;
-        return transform.TransformPoint(new Vector3(col.center.x, y, col.center.z));
+        var p = transform.TransformPoint(new Vector3(col.center.x, y, col.center.z));
+        return transform.position + (p - transform.position) * K; // 마우스를 올려 커진 서류함에 맞춤
     }
 
     // 가로 w·세로 d(m) 종이가 서류함 안(폭의 80%)에 들어가는 배율 (1 이하)
     public float Fit(float w, float d)
     {
         var size = Vector3.Scale(GetComponent<BoxCollider>().size, transform.lossyScale);
-        return Mathf.Min(1f, size.x * 0.8f / w, size.z * 0.8f / d);
+        return Mathf.Min(1f, size.x * 0.8f / w, size.z * 0.8f / d) * K;
     }
 
     // 도장 연출의 종이를 그대로 쌓는다. 서류함 비율(가로 1.5배 등)에 찌그러지지 않게 부모로 붙이지 않고 자리만 둔다
-    public void Keep(GameObject paper) => sheets.Add(paper);
+    public void Keep(GameObject paper) => Remember(paper, K);
 
     public void Clear()
     {
         foreach (var s in sheets) Destroy(s);
         sheets.Clear();
+        rest.Clear();
     }
 }

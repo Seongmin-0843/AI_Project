@@ -9918,7 +9918,7 @@ MonoBehaviour:
   rejectStamp: {fileID: 1174231520}
   paper: {fileID: 2100000, guid: c605034ee753e624b911b8a80c36637c, type: 2}
   paperColor: {r: 0.97, g: 0.96, b: 0.92, a: 1}
-  paperOffset: {x: -0.14, y: 0, z: -0.23}
+  paperOffset: {x: -0.14, y: 0, z: -0.15}
   speed: 1
   paperLift: 0.04
   paperScale: 1
@@ -17285,13 +17285,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1679885096}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.25345975, y: 0.7645263, z: 0.44151467, w: 0.3953764}
+  m_LocalRotation: {x: 0.34616807, y: 0.6561625, z: 0.37328896, w: 0.5570223}
   m_LocalPosition: {x: -5.759, y: 1.675, z: 3.724}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: -28.338, y: 109.754, z: 56.823}
+  m_LocalEulerAnglesHint: {x: -5.983, y: 95.815, z: 61.034}
 --- !u!114 &1679885099
 MonoBehaviour:
   m_ObjectHideFlags: 0

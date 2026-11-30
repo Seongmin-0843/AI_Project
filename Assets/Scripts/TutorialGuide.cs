@@ -3,7 +3,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // 튜토리얼 서류에서 지금 할 일을 가리킨다.
-// 1일차 2장 (1장 승인, 2장 계약서 이름 오류 반려), 2일차 1장 (기억 조회·복원 후 승인).
+// 1일차 2장 (1장 승인, 2장 계약서 이름 오류 반려), 2일차 1장 (기억 조회·복원 후 승인),
+// 3일차 1장 (보호자 동의서 없음 반려), 4일차 1장 (10세 미만 반려). 규정 위반은 근거 항목 + 규정을 함께 기록.
 // 3D 물체는 빛나며 깜빡이고, 서류 화면 안에서는 화살표가 위에서 가리킨다. 위쪽 띠에 안내 문구.
 // 단계는 매 프레임 지금 상태를 보고 정한다 → 순서를 벗어나거나 되돌려도 다음 할 일을 다시 가리킴. 클릭은 막지 않는다.
 public class TutorialGuide : MonoBehaviour
@@ -24,7 +25,6 @@ public class TutorialGuide : MonoBehaviour
 
     static readonly Color Highlight = new Color(1f, 0.85f, 0.15f);
 
-    const string NameKey = "Application.Name+Contract.Name";
     static readonly string[] OrderHints =
     {
         "카드 앞의 시점을 보세요. 가장 먼저 일어난 일을 클릭하세요.",
@@ -219,26 +219,66 @@ public class TutorialGuide : MonoBehaviour
         { Talk(tx, "File"); glow = approveTray; hint = "승인 도장을 찍은 서류는 [승인함]에 넣습니다. 승인함을 클릭하세요."; }
     }
 
+    // 튜토리얼 반려 서류마다 고를 항목(순서대로)과 그때 안내 문구. 규정(Rule.N)은 [규정 안내문]을 편 뒤 고른다
+    static (string[] ids, string[] hints) RejectPlan(Transaction tx)
+    {
+        switch (tx.Template.Id)
+        {
+            case "S3_T1": return (new[] { "Application.Attachment", "Rule.3" }, new[] {
+                "기억 저장 시기가 {19세 미만}인데 보호자 동의서가 없습니다. 신청서의 [첨부 서류]를 클릭하세요.",
+                "어긴 규정을 고릅니다. 규정 안내문의 [규정 3]을 클릭하세요." });
+            case "S4_T1": return (new[] { "Lookup.Age", "Rule.4" }, new[] {
+                "기억 저장 시기가 {10세 미만}입니다. 조회 기록의 [저장 시기]를 클릭하세요.",
+                "어긴 규정을 고릅니다. 규정 안내문의 [규정 4]를 클릭하세요." });
+            default: return (new[] { "Application.Name", "Contract.Name" }, new[] {
+                "이번 서류는 {이름}이 다릅니다. 먼저 신청서의 [신청인]을 클릭하세요.",
+                "이제 계약서의 [계약자]를 클릭하세요. 신청인과 {한 글자}가 다릅니다." });
+        }
+    }
+
+    RectTransform Field(string id) => Row(
+        id.StartsWith("Rule.") ? view.RulesSheet : id.StartsWith("Lookup.") ? view.lookupFields :
+        id.StartsWith("Contract.") ? view.contractFields : view.applicationFields, id);
+
     void RejectSteps(Transaction tx, ref Clickable glow, ref RectTransform point, ref string hint)
     {
-        bool recorded = findings.Has(NameKey);
+        var (ids, hints) = RejectPlan(tx);
+        var sorted = (string[])ids.Clone();
+        System.Array.Sort(sorted, System.StringComparer.Ordinal);
+        string key = string.Join("+", sorted);
+        bool rule = tx.Template.Id != "S1_T2"; // 규정 위반 튜토리얼 (3·4일차)
+        bool needLookup = tx.Template.Lookup && !tx.LookedUp;
+        bool recorded = findings.Has(key);
+        bool rulesOpen = view.RulesSheet != null && view.RulesSheet.gameObject.activeSelf;
         if (reasons.panel.activeSelf)
         { point = confirmButton; hint = "찾은 사유가 체크되어 있습니다. [확인]을 눌러 반려하세요."; }
+        else if (flow.terminal.panel.activeSelf)
+        { point = (RectTransform)flow.terminal.input.transform; hint = $"기억 번호 {tx.Number}의 숫자 {{{tx.Number.Substring(2)}}}를 입력하고 [조회]를 누르세요."; }
         else if (view.panel.activeSelf)
         {
             Talk(tx, "Open");
-            if (recorded) { point = closeButton; hint = "발견 목록에 기록했습니다. [닫기]를 누르고 도장을 찍으러 가세요."; }
-            else if (!findings.IsSelected("Application.Name")) { point = Row(view.applicationFields, "Application.Name"); fromTop = true; hint = "이번 서류는 {이름}이 다릅니다. 먼저 신청서의 [신청인]을 클릭하세요."; }
-            else if (!findings.IsSelected("Contract.Name")) { point = Row(view.contractFields, "Contract.Name"); fromTop = true; hint = "이제 계약서의 [계약자]를 클릭하세요. 신청인과 {한 글자}가 다릅니다."; }
-            else { point = recordButton; hint = "다른 두 항목을 골랐습니다. [기록]을 눌러 발견 목록에 넣으세요."; }
+            int next = System.Array.FindIndex(ids, id => !findings.IsSelected(id));
+            if (needLookup) { point = closeButton; hint = $"규정 심사도 조회 기록이 필요합니다. 기억 번호 {{{tx.Number}}}를 확인하고 [닫기]를 누르세요."; }
+            else if (recorded) { point = closeButton; hint = "발견 목록에 기록했습니다. [닫기]를 누르고 도장을 찍으러 가세요."; }
+            else
+            {
+                if (tx.LookedUp) Talk(tx, "Record");
+                if (next < 0) { point = recordButton; hint = rule ? "근거 항목과 규정을 골랐습니다. [기록]을 눌러 발견 목록에 넣으세요." : "다른 두 항목을 골랐습니다. [기록]을 눌러 발견 목록에 넣으세요."; }
+                else if (ids[next].StartsWith("Rule.") && !rulesOpen) { point = (RectTransform)view.rulesButton.transform; hint = "[규정 안내문]을 눌러 규정을 펴세요. 고른 항목은 그대로 남습니다."; }
+                // 위에서 가리키면 바로 위 줄을 가리키는 듯 보여, 표 중간 줄(규정·조회 기록)은 왼쪽에서 가리킨다
+                else { point = Field(ids[next]); fromTop = ids[next].StartsWith("Application.") || ids[next].StartsWith("Contract."); hint = hints[next]; }
+            }
         }
+        else if (needLookup && tx.Viewed)
+        { glow = terminalDesk; hint = "빛나는 [단말기]를 클릭해 기억 번호를 조회하세요."; }
         else if (!recorded)
         {
             if (!tx.Viewed) Talk(tx, "Start");
             glow = pile;
-            hint = tx.Viewed ? "[서류 더미]를 다시 클릭해 이름이 다른 곳을 기록하세요." : "두 번째 서류입니다. [서류 더미]를 클릭해 펼치세요.";
+            hint = tx.Viewed ? (rule ? "[서류 더미]를 다시 클릭해 규정을 어긴 곳을 기록하세요." : "[서류 더미]를 다시 클릭해 이름이 다른 곳을 기록하세요.")
+                : rule ? "[서류 더미]를 클릭해 서류를 펼치세요." : "두 번째 서류입니다. [서류 더미]를 클릭해 펼치세요.";
         }
-        else if (tx.Stamp != Stamp.Reject || !tx.Reasons.Exists(r => r.Key == NameKey))
+        else if (tx.Stamp != Stamp.Reject || !tx.Reasons.Exists(r => r.Key == key))
         { Talk(tx, "Stamp"); glow = rejectStamp; hint = "문제가 있는 거래는 반려합니다. 빛나는 [반려 도장]을 클릭하세요."; }
         else
         { glow = rejectTray; hint = "반려 도장을 찍은 서류는 [반려함]에 넣습니다. 반려함을 클릭하세요."; }
