@@ -17,6 +17,8 @@ public class Clickable : MonoBehaviour
     float k = 1f;
 
     // 튜토리얼 강조: 모델이 흰빛으로 밝아졌다 어두워지기를 반복 (URP Lit의 Emission)
+    // 빌드에는 재질이 쓰는 셰이더 조합만 들어가므로, Resources/Shaders/GlowVariant.mat(Lit + _EMISSION)이
+    // 그 조합을 빌드에 넣어 둔다. 지우면 빌드(웹 등)에서 반짝임이 안 보인다.
     static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
     static readonly Color GlowColor = new Color(0.5f, 0.5f, 0.5f); // 흰빛 (1이면 너무 밝음)
     List<(Material mat, Color baseColor)> glowMats;
