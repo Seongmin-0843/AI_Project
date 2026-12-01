@@ -61,9 +61,12 @@ public class DocumentView : MonoBehaviour
         }
 
         var t = tx.Template;
-        if (debugLabel != null) debugLabel.text = $"[{t.Id}] 정답 {t.Answer} {string.Join(", ", t.Errors.ConvertAll(e => $"{e.Kind}@{e.Doc}"))}";
+        if (debugLabel != null) debugLabel.text = $"[{t.Id}] 정답 {(t.Answer == "Approve" ? "승인" : "반려")} {string.Join(", ", t.Errors.ConvertAll(e => $"{Scoring.KindName(e.Kind)}({DocName(e.Doc)})"))}";
         panel.SetActive(true);
     }
+
+    static string DocName(string doc) =>
+        doc == "Application" ? "신청서" : doc == "Contract" ? "계약서" : doc == "Lookup" ? "조회 기록" : doc == "Restore" ? "복원 결과" : doc;
 
     public static Texture2D MarkTexture(bool approve) => Resources.Load<Texture2D>(approve ? "Portraits/승인도장자국" : "Portraits/반려도장자국");
 
